@@ -1,0 +1,78 @@
+# ==========================================
+# 1. 환경 변수 및 민감 정보 (필수)
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ==========================================
+# 2. Python 가상환경
+# ==========================================
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ==========================================
+# 3. Python 캐시 및 빌드 파일
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ==========================================
+# 4. 테스트 및 코드 품질 도구 (Pytest, Ruff, Mypy 등)
+# ==========================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# ==========================================
+# 5. 로컬 데이터베이스 및 로그
+# ==========================================
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# ==========================================
+# 6. IDE 및 운영체제(OS) 생성 파일
+# ==========================================
+# VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# PyCharm / JetBrains
+.idea/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db

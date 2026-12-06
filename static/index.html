@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>안정 해시(Consistent Hash) 인터랙티브 시뮬레이터</title>
+    <link rel="stylesheet" href="/static/common.css" />
+    <link rel="stylesheet" href="/static/ring.css" />
+  </head>
+  <body>
+    <div class="sim-shell">
+      <!-- 상단 공통 헤더 및 4단계 실습실 네비게이션 -->
+      <header class="sim-topbar">
+        <div class="sim-title-group">
+          <h1>안정 해시(Consistent Hash) 시뮬레이터</h1>
+          <p class="sim-subtitle">
+            각 탭은 학습 목적에 맞춘 독립 실습 환경으로 동작합니다.
+          </p>
+        </div>
+        <nav class="sim-tabs" aria-label="실습 단계">
+          <button class="sim-tab active" data-step="1">
+            1. 균등 분포 <small>가상 노드 · 부하 편차</small>
+          </button>
+          <button class="sim-tab" data-step="2">
+            2. 키 라우팅 <small>시계 방향 탐색</small>
+          </button>
+          <button class="sim-tab" data-step="3">
+            3. 스케일 증감 <small>자원 절감 · 구간 이관</small>
+          </button>
+          <button class="sim-tab" data-step="4">
+            4. 핫스팟 완화 <small>Key Salting 전체 샤드</small>
+          </button>
+        </nav>
+      </header>
+
+      <main class="sim-main">
+        <!-- ==================== STEP 1: 균등 분포 & 트레이드오프 ==================== -->
+        <section class="sim-view active" data-step="1">
+          <div class="sim-view-header">
+            <div>
+              <h2>1. 파티션 균등 분포 (가상 노드 수와 서버 부하 편차)</h2>
+              <p class="sim-lead">
+                물리 서버마다 링 위에 복제 지점(가상 노드)을 많이 둘수록, 전체
+                데이터가 특정 서버에 몰리지 않고 고르게 나뉩니다.
+              </p>
+            </div>
+          </div>
+
+          <div class="sim-split">
+            <!-- 좌측: 변수 설정 + 진단 지표 + 트레이드오프 표 -->
+            <div class="sim-pane">
+              <div class="sim-section">
+                <h3 class="sim-section-title">실험 변수 설정</h3>
+                <div class="sim-form-grid">
+                  <div class="sim-field">
+                    <label for="s1Nodes">물리 노드 수</label>
+                    <input
+                      id="s1Nodes"
+                      type="number"
+                      min="2"
+                      max="10"
+                      value="4"
+                    />
+                    <span class="sim-field-hint"
+                      >실제 데이터를 보관할 서버 대수</span
+                    >
+                  </div>
+                  <div class="sim-field">
+                    <label for="s1Vnodes">서버당 가상 노드 수</label>
+                    <input
+                      id="s1Vnodes"
+                      type="number"
+                      min="1"
+                      max="500"
+                      value="10"
+                    />
+                    <span class="sim-field-hint"
+                      >1(심한 편중) ~ 150(균등) 입력 비교</span
+                    >
+                  </div>
+                  <div class="sim-field">
+                    <label for="s1Keys">테스트 키 수</label>
+                    <input
+                      id="s1Keys"
+                      type="number"
+                      min="100"
+                      max="10000"
+                      step="100"
+                      value="1000"
+                    />
+                    <span class="sim-field-hint"
+                      >서버들에 분산 저장할 데이터 개수</span
+                    >
+                  </div>
+                </div>
+                <div class="sim-actions" style="margin-top: 8px">
+                  <button id="btnS1Apply" class="sim-btn sim-btn-primary">
+                    설정 적용 및 분포 측정
+                  </button>
+                  <button id="btnS1Bench" class="sim-btn sim-btn-neutral">
+                    가상 노드 트레이드오프 일괄 비교 (1~500)
+                  </button>
+                </div>
+              </div>
+
+              <div class="sim-section">
+                <h3 class="sim-section-title">
+                  서버 부하 균등성 진단 (0%에 가까울수록 이상적)
+                </h3>
+                <div class="sim-kpi-row">
+                  <div class="sim-kpi-item">
+                    <span class="sim-kpi-label">분포 편차 (변동계수 CV)</span>
+                    <strong id="s1Cv" class="sim-kpi-value">-</strong>
+                  </div>
+                  <div class="sim-kpi-item">
+                    <span class="sim-kpi-label">표준편차</span>
+                    <strong id="s1Stdev" class="sim-kpi-value">-</strong>
+                  </div>
+                  <div class="sim-kpi-item">
+                    <span class="sim-kpi-label">서버당 이상적 목표</span>
+                    <strong id="s1Mean" class="sim-kpi-value">-</strong>
+                  </div>
+                </div>
+                <div id="s1Diagnosis" class="sim-kpi-desc">-</div>
+                <div class="text-muted">
+                  판정 기준: 5% 미만 안정 · 15% 미만 양호 · 30% 미만 편중 주의 ·
+                  30% 이상 심각한 부하 편중
+                </div>
+              </div>
+
+              <div
+                class="sim-section"
+                id="s1BenchSection"
+                style="display: none"
+              >
+                <h3 class="sim-section-title">
+                  가상 노드 수별 트레이드오프 측정 결과 (저장 공간 · 속도 ·
+                  균등성)
+                </h3>
+                <table class="sim-table">
+                  <thead>
+                    <tr>
+                      <th>VNode/노드</th>
+                      <th>총 엔트리</th>
+                      <th>편차(CV)</th>
+                      <th>서버 상태</th>
+                      <th>메모리(KB)</th>
+                      <th>평균 조회(us)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="s1BenchBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 우측: 노드별 키 적재 분포 막대 + 미니 링 -->
+            <div class="sim-pane-visual">
+              <div class="sim-section">
+                <h3 class="sim-section-title">
+                  물리 노드별 키 적재 현황 (흰 선 = 균등 평균)
+                </h3>
+                <div id="s1Bars" class="sim-bars"></div>
+              </div>
+              <div class="sim-canvas-area">
+                <svg
+                  id="s1RingSvg"
+                  class="hash-ring-svg hash-ring-svg-sm"
+                  viewBox="0 0 320 320"
+                ></svg>
+              </div>
+              <div class="sim-canvas-caption" id="s1RingCaption">
+                가상 노드가 링 위에 흩어진 정도를 보여줍니다.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STEP 2: 키 라우팅 및 탐색 ==================== -->
+        <section class="sim-view" data-step="2">
+          <div class="sim-view-header">
+            <div>
+              <h2>2. 키 라우팅 및 탐색 (해시 공간과 시계 방향 탐색)</h2>
+              <p class="sim-lead">
+                키를 해시 좌표로 변환한 뒤, 링 위에서 시계 방향으로 이동하며
+                가장 먼저 만나는 가상 노드의 서버로 요청을 보냅니다.
+              </p>
+            </div>
+          </div>
+
+          <div class="sim-split">
+            <div class="sim-pane">
+              <div class="sim-section">
+                <h3 class="sim-section-title">
+                  탐색 환경 및 키 입력 (시각화를 위해 적은 가상 노드 기본값
+                  사용)
+                </h3>
+                <div class="sim-form-grid">
+                  <div class="sim-field">
+                    <label for="s2Nodes">물리 노드 수</label>
+                    <input
+                      id="s2Nodes"
+                      type="number"
+                      min="2"
+                      max="8"
+                      value="4"
+                    />
+                  </div>
+                  <div class="sim-field">
+                    <label for="s2Vnodes">서버당 가상 노드 수</label>
+                    <input
+                      id="s2Vnodes"
+                      type="number"
+                      min="1"
+                      max="10"
+                      value="3"
+                    />
+                  </div>
+                  <div class="sim-actions">
+                    <button id="btnS2Reset" class="sim-btn sim-btn-neutral">
+                      링 재구성
+                    </button>
+                  </div>
+                </div>
+                <div class="sim-form-grid" style="margin-top: 8px">
+                  <div class="sim-field">
+                    <label for="s2Key">조회할 키 이름</label>
+                    <input id="s2Key" type="text" value="user:1001" />
+                  </div>
+                  <div class="sim-actions">
+                    <button id="btnS2Lookup" class="sim-btn sim-btn-primary">
+                      시계 방향 탐색
+                    </button>
+                    <button id="btnS2Random" class="sim-btn sim-btn-neutral">
+                      랜덤 키 탐색
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sim-section">
+                <h3 class="sim-section-title">단계별 라우팅 추적 결과</h3>
+                <ol id="s2TraceSteps" class="trace-step-list">
+                  <li>
+                    <strong>키 좌표 변환:</strong> 탐색 버튼을 누르면
+                    SHA-256으로 계산한 32비트 위치가 표시됩니다.
+                  </li>
+                  <li>
+                    <strong>시계 방향 탐색:</strong> 키 위치에서 시계 방향으로
+                    가장 먼저 만나는 가상 노드를 찾습니다.
+                  </li>
+                  <li>
+                    <strong>최종 서버 결정:</strong> 해당 가상 노드가 속한 물리
+                    서버가 담당자가 됩니다.
+                  </li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="sim-pane-visual">
+              <div class="sim-canvas-area">
+                <svg
+                  id="s2RingSvg"
+                  class="hash-ring-svg"
+                  viewBox="0 0 460 460"
+                ></svg>
+              </div>
+              <div class="sim-canvas-caption" id="s2RingCaption">
+                노란 점(키 위치)에서 점선 호를 따라 시계 방향 첫 가상 노드로
+                이동합니다.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STEP 3: 스케일 증감 & 자원 절감 ==================== -->
+        <section class="sim-view" data-step="3">
+          <div class="sim-view-header">
+            <div>
+              <h2>
+                3. 서버 증설·삭제 (기존 나머지 연산 대비 키 이동 자원 절감)
+              </h2>
+              <p class="sim-lead">
+                기존 방식(해시값 % 서버 수)은 서버 대수가 바뀌면 대부분 키의
+                나머지가 달라지지만, 안정 해시는 변경된 서버 인접 구간만
+                이동합니다.
+              </p>
+            </div>
+          </div>
+
+          <div class="sim-split">
+            <div class="sim-pane">
+              <div class="sim-section">
+                <h3 class="sim-section-title">
+                  클러스터 구성 및 서버 증감 제어
+                </h3>
+                <div class="sim-form-grid">
+                  <div class="sim-field">
+                    <label for="s3Nodes">초기 노드 수</label>
+                    <input
+                      id="s3Nodes"
+                      type="number"
+                      min="2"
+                      max="10"
+                      value="4"
+                    />
+                  </div>
+                  <div class="sim-field">
+                    <label for="s3Vnodes">가상 노드 수</label>
+                    <input
+                      id="s3Vnodes"
+                      type="number"
+                      min="1"
+                      max="300"
+                      value="150"
+                    />
+                  </div>
+                  <div class="sim-field">
+                    <label for="s3Keys">키 수</label>
+                    <input
+                      id="s3Keys"
+                      type="number"
+                      min="100"
+                      max="5000"
+                      step="100"
+                      value="1000"
+                    />
+                  </div>
+                  <button id="btnS3Reset" class="sim-btn sim-btn-neutral">
+                    초기화
+                  </button>
+                </div>
+                <div class="sim-form-grid" style="margin-top: 8px">
+                  <button id="btnS3Add" class="sim-btn sim-btn-accent">
+                    서버 추가 (Scale-out)
+                  </button>
+                  <div class="sim-field">
+                    <label for="s3DeleteSelect">삭제할 서버 선택</label>
+                    <select id="s3DeleteSelect"></select>
+                  </div>
+                  <button id="btnS3Delete" class="sim-btn sim-btn-danger">
+                    선택 서버 삭제
+                  </button>
+                </div>
+              </div>
+
+              <div class="sim-section">
+                <h3 class="sim-section-title">
+                  기존 나머지 연산(Modulo) 대비 자원 절감 성과
+                </h3>
+                <div id="s3SavedSummary" class="sim-kpi-row">
+                  <div class="sim-kpi-item">
+                    <span class="sim-kpi-label">이동 방어한 키 (Saved)</span>
+                    <strong id="s3SavedKeys" class="sim-kpi-value text-good"
+                      >-</strong
+                    >
+                  </div>
+                  <div class="sim-kpi-item">
+                    <span class="sim-kpi-label">이동률 절감 폭</span>
+                    <strong id="s3SavedPct" class="sim-kpi-value">-</strong>
+                  </div>
+                  <div class="sim-kpi-item">
+                    <span class="sim-kpi-label">Modulo 대비 효율</span>
+                    <strong id="s3Factor" class="sim-kpi-value">-</strong>
+                  </div>
+                </div>
+
+                <div
+                  class="sim-bars"
+                  id="s3CompareBars"
+                  style="margin-top: 8px"
+                >
+                  <div class="text-muted">
+                    서버 추가 또는 선택 서버 삭제를 실행하면 동일 키셋 기준
+                    이동량 비교가 표시됩니다.
+                  </div>
+                </div>
+              </div>
+
+              <div class="sim-section">
+                <h3 class="sim-section-title">
+                  현재 서버 목록 및 키 분포 (행 버튼으로도 삭제 가능)
+                </h3>
+                <div id="s3NodeBars" class="sim-bars"></div>
+              </div>
+            </div>
+
+            <div class="sim-pane-visual">
+              <div class="sim-canvas-area">
+                <svg
+                  id="s3RingSvg"
+                  class="hash-ring-svg"
+                  viewBox="0 0 460 460"
+                ></svg>
+              </div>
+              <div class="sim-canvas-caption" id="s3RingCaption">
+                서버 변경 시 링 위에서 색칠된 구간(바로 앞 반시계 방향 구간 또는
+                삭제 서버 구간)의 키만 이동하고 나머지는 제자리를 지킵니다.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STEP 4: 핫스팟 키 완화 ==================== -->
+        <section class="sim-view" data-step="4">
+          <div class="sim-view-header">
+            <div>
+              <h2>4. 핫스팟 키 완화 (Key Salting을 통한 전체 샤드 분산)</h2>
+              <p class="sim-lead">
+                특정 인기 키 1개에 요청이 폭주하면 가상 노드가 많아도 1개
+                서버에만 부하가 쏠립니다. 키 뒤에 번호(#0..k-1)를 붙여 여러
+                서버로 분산시킵니다.
+              </p>
+            </div>
+          </div>
+
+          <div class="sim-split">
+            <div class="sim-pane">
+              <div class="sim-section">
+                <h3 class="sim-section-title">핫스팟 키 및 Salting 설정</h3>
+                <div class="sim-form-grid">
+                  <div class="sim-field">
+                    <label for="s4Nodes">물리 노드 수</label>
+                    <input
+                      id="s4Nodes"
+                      type="number"
+                      min="2"
+                      max="10"
+                      value="4"
+                    />
+                  </div>
+                  <div class="sim-field">
+                    <label for="s4Vnodes">가상 노드 수</label>
+                    <input
+                      id="s4Vnodes"
+                      type="number"
+                      min="1"
+                      max="200"
+                      value="50"
+                    />
+                  </div>
+                  <div class="sim-field">
+                    <label for="s4Key">핫스팟 키 이름</label>
+                    <input id="s4Key" type="text" value="hot:celebrity" />
+                  </div>
+                  <div class="sim-field">
+                    <label for="s4Salts">Salting 분할 수</label>
+                    <input
+                      id="s4Salts"
+                      type="number"
+                      min="1"
+                      max="20"
+                      value="5"
+                    />
+                    <span class="sim-field-hint">1(쏠림) ~ 20(다수 분산)</span>
+                  </div>
+                </div>
+                <div class="sim-actions" style="margin-top: 8px">
+                  <button id="btnS4Apply" class="sim-btn sim-btn-primary">
+                    적용 및 전체 샤드 분산 확인
+                  </button>
+                </div>
+              </div>
+
+              <div class="sim-section">
+                <h3 class="sim-section-title">서버별 샤드 분산 요약</h3>
+                <div id="s4Summary" class="sim-kpi-desc">
+                  적용 버튼을 누르면 생성된 모든 샤드가 어느 물리 서버에
+                  안착했는지 표시됩니다.
+                </div>
+                <div
+                  id="s4NodeBars"
+                  class="sim-bars"
+                  style="margin-top: 6px"
+                ></div>
+              </div>
+
+              <div class="sim-section">
+                <h3 class="sim-section-title">생성된 전체 샤드 매핑 목록</h3>
+                <table class="sim-table">
+                  <thead>
+                    <tr>
+                      <th>분할된 샤드 키</th>
+                      <th>해시 각도</th>
+                      <th>안착한 가상 노드</th>
+                      <th>최종 물리 서버</th>
+                    </tr>
+                  </thead>
+                  <tbody id="s4ShardTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="sim-pane-visual">
+              <div class="sim-canvas-area">
+                <svg
+                  id="s4RingSvg"
+                  class="hash-ring-svg"
+                  viewBox="0 0 460 460"
+                ></svg>
+              </div>
+              <div class="sim-canvas-caption" id="s4RingCaption">
+                모든 분할 키(#0 ~ #k-1)가 링 위 어느 가상 노드와 물리 서버로
+                분산되는지 동시에 표시합니다.
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 하단 공통 단계 이동 바 -->
+      <footer class="sim-footer">
+        <button id="btnPrev" class="sim-btn sim-btn-neutral" disabled>
+          ◀ 이전 단계
+        </button>
+        <span id="stepText" class="text-muted">Step 1 / 4</span>
+        <button id="btnNext" class="sim-btn sim-btn-primary">
+          다음 단계 ▶
+        </button>
+      </footer>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

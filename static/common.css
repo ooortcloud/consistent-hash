@@ -1,0 +1,459 @@
+/**
+ * 재사용 가능한 시뮬레이터 공통 디자인 시스템 및 레이아웃 CSS.
+ * 카드(Box Border)를 배제하고 타이포그래피 위계, 여백(Spacing), 얇은 구분선(Hairline)만으로
+ * 모든 화면이 일관된 구조를 유지하도록 설계했다.
+ */
+
+:root {
+  --bg: #0b1120;
+  --bg-subtle: #11192c;
+  --border: #24324b;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --primary: #3b82f6;
+  --accent: #10b981;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    "Pretendard",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  line-height: 1.5;
+}
+
+/* 1. 최상위 1-Screen 무스크롤 셸 */
+.sim-shell {
+  height: 100vh;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--sp-3) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow: hidden;
+}
+
+/* 2. 상단 헤더 및 탭 네비게이션 */
+.sim-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.sim-title-group h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sim-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.sim-tabs {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.sim-tab {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 6px 10px 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.sim-tab small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.sim-tab:hover {
+  color: var(--text);
+}
+
+.sim-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--primary);
+}
+
+/* 3. 탭 본문 공통 컨테이너 */
+.sim-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sim-view {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.sim-view.active {
+  display: flex;
+}
+
+.sim-view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-4);
+  flex-shrink: 0;
+}
+
+.sim-view-header h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.sim-lead {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+}
+
+/* 4. 2단 분할 워크스페이스 */
+.sim-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: var(--sp-5);
+}
+
+.sim-pane {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  overflow-y: auto;
+  padding-right: var(--sp-1);
+}
+
+.sim-pane-visual {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  border-left: 1px solid var(--border);
+  padding-left: var(--sp-5);
+}
+
+/* 5. 타이포그래피 & 간격 기반 섹션 (카드 없음) */
+.sim-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.sim-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.sim-section-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* 6. 핵심 수치 KPI 스트립 (카드 테두리 없이 굵은 숫자와 간격으로 구분) */
+.sim-kpi-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-5);
+  align-items: flex-end;
+}
+
+.sim-kpi-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sim-kpi-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.sim-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-kpi-desc {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+/* 7. 상태 강조 색상 */
+.text-good {
+  color: #34d399;
+}
+.text-ok {
+  color: #60a5fa;
+}
+.text-warn {
+  color: #fbbf24;
+}
+.text-danger {
+  color: #f87171;
+}
+.text-muted {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* 8. 폼 컨트롤 및 버튼 */
+.sim-form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  align-items: flex-end;
+}
+
+.sim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sim-field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sim-field-hint {
+  font-size: 0.71rem;
+  color: var(--text-muted);
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  background: var(--bg-subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 0.85rem;
+}
+
+input[type="number"] {
+  width: 96px;
+}
+
+input[type="text"] {
+  min-width: 170px;
+}
+
+.sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.sim-btn {
+  border: none;
+  border-radius: 5px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.sim-btn:hover:not(:disabled) {
+  opacity: 0.86;
+}
+
+.sim-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sim-btn-primary {
+  background: var(--primary);
+}
+.sim-btn-accent {
+  background: var(--accent);
+}
+.sim-btn-warn {
+  background: #d97706;
+}
+.sim-btn-danger {
+  background: var(--danger);
+}
+.sim-btn-neutral {
+  background: #334155;
+}
+.sim-btn-sm {
+  padding: 4px 9px;
+  font-size: 0.75rem;
+}
+
+/* 9. 수평 막대 차트 & 테이블 */
+.sim-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sim-bar-row {
+  display: grid;
+  grid-template-columns: 82px 1fr 110px auto;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: 0.8rem;
+}
+
+.sim-bar-track {
+  position: relative;
+  height: 12px;
+  background: var(--bg-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sim-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.sim-bar-mean {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffffff;
+  opacity: 0.75;
+}
+
+.sim-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-table th,
+.sim-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.sim-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.73rem;
+}
+
+/* 10. SVG 캔버스 래퍼 */
+.sim-canvas-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sim-canvas-caption {
+  flex-shrink: 0;
+  font-size: 0.79rem;
+  color: var(--text-muted);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--border);
+}
+
+.sim-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+/* 11. 하단 단계 이동 바 */
+.sim-footer {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 1000px) {
+  .sim-shell {
+    height: auto;
+    overflow: auto;
+  }
+  .sim-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .sim-tabs {
+    flex-wrap: wrap;
+  }
+  .sim-split {
+    grid-template-columns: 1fr;
+  }
+  .sim-pane-visual {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding-left: 0;
+    padding-top: var(--sp-4);
+  }
+}
